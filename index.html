@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GST Calculator</title>
+  <style>
+    :root{
+      --card-bg: #ffffff;
+      --page-bg: #f3f6fb;
+      --accent: #0b5ed7;
+      --muted: #6b7280;
+      --glass: rgba(11,94,215,0.06);
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;}
+    body{
+      margin:0;
+      background:var(--page-bg);
+      display:flex;
+      min-height:100vh;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+      color:#111827;
+    }
+    .card{
+      width:100%;
+      max-width:760px;
+      background:linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      border-radius:12px;
+      box-shadow:0 10px 30px rgba(15,23,42,0.08);
+      padding:22px;
+    }
+    h1{
+      margin:0 0 10px 0;
+      font-size:20px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    p.lead{margin:0;color:var(--muted);font-size:13px;}
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:14px;
+      margin-top:16px;
+    }
+    label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted);}
+    input[type="number"], select, .radio-row{
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid #e6edf3;
+      background:var(--card-bg);
+      font-size:14px;
+    }
+    .radio-row{display:flex;gap:10px;align-items:center}
+    .radio-row label{margin:0;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+    .actions{display:flex;gap:10px;margin-top:14px;}
+    button{
+      padding:10px 14px;border-radius:8px;border:0;font-weight:600;
+      cursor:pointer;
+    }
+    .btn-primary{background:var(--accent);color:white;box-shadow:0 6px 18px rgba(11,94,215,0.12);}
+    .btn-ghost{background:transparent;border:1px solid #e6edf3;color:var(--muted);}
+    .result{
+      margin-top:18px;
+      padding:14px;
+      border-radius:10px;
+      background:var(--glass);
+      display:grid;
+      gap:8px;
+    }
+    .row{display:flex;justify-content:space-between;align-items:center;}
+    .muted{color:var(--muted);font-size:13px;}
+    .big{font-size:18px;font-weight:700;}
+    .small{font-size:13px;}
+    .split{display:flex;gap:12px;margin-top:8px;}
+    .copy-btn{background:#0f1724;color:white;padding:8px 10px;border-radius:8px;border:0;font-size:13px;}
+    @media(max-width:640px){
+      .grid{grid-template-columns: 1fr;}
+      .split{flex-direction:column}
+    }
+    footer{margin-top:12px;font-size:12px;color:var(--muted);}
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>GST Calculator</h1>
+    <p class="lead">Amount के अनुसार GST निकालो — Inclusive या Exclusive चुनें।</p>
+
+    <div class="grid" style="margin-top:16px;">
+      <div>
+        <label>Amount (₹)</label>
+        <input id="amount" type="number" min="0" step="0.01" placeholder="उदाहरण: 1000" value="1000" />
+      </div>
+
+      <div>
+        <label>GST Rate (%)</label>
+        <select id="rate">
+          <option value="0">0%</option>
+          <option value="0.25">0.25%</option>
+          <option value="3">3%</option>
+          <option value="5">5%</option>
+          <option value="12" selected>12%</option>
+          <option value="18">18%</option>
+          <option value="28">28%</option>
+          <option value="custom">Custom...</option>
+        </select>
+        <input id="customRate" type="number" min="0" step="0.01" placeholder="Custom rate (%)" style="display:none;margin-top:8px" />
+      </div>
+
+      <div>
+        <label>Price Type</label>
+        <div class="radio-row" style="gap:10px;">
+          <label><input type="radio" name="ptype" value="exclusive" checked> Exclusive (GST अलग)</label>
+          <label><input type="radio" name="ptype" value="inclusive"> Inclusive (GST शामिल)</label>
+        </div>
+      </div>
+
+      <div>
+        <label>Options</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <label style="display:flex;gap:8px;align-items:center;"><input id="split" type="checkbox"> Split CGST/SGST</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="calc" class="btn-primary">Calculate</button>
+      <button id="clear" class="btn-ghost">Clear</button>
+      <button id="copy" class="copy-btn" title="Copy results to clipboard">Copy Result</button>
+    </div>
+
+    <div id="result" class="result" aria-live="polite" style="display:none;">
+      <div class="row"><div class="muted">Entered Amount</div><div id="resAmount" class="big">₹ 0.00</div></div>
+      <div class="row"><div class="muted">GST Rate</div><div id="resRate" class="small">0%</div></div>
+      <div id="exclusiveResults" style="display:none;">
+        <div class="row"><div class="muted">GST Amount</div><div id="gstAmount" class="big">₹ 0.00</div></div>
+        <div class="row"><div class="muted">Total (Amount + GST)</div><div id="totalAmount" class="big">₹ 0.00</div></div>
+      </div>
+      <div id="inclusiveResults" style="display:none;">
+        <div class="row"><div class="muted">GST Component</div><div id="gstFromInclusive" class="big">₹ 0.00</div></div>
+        <div class="row"><div class="muted">Base Price (before GST)</div><div id="baseFromInclusive" class="big">₹ 0.00</div></div>
+      </div>
+
+      <div id="splitBlock" style="display:none;margin-top:8px;">
+        <div class="muted">Split (if CGST/SGST)</div>
+        <div class="split">
+          <div style="background:#fff;padding:10px;border-radius:8px;flex:1;">
+            <div class="muted">CGST</div>
+            <div id="cgst" class="big">₹ 0.00</div>
+          </div>
+          <div style="background:#fff;padding:10px;border-radius:8px;flex:1;">
+            <div class="muted">SGST</div>
+            <div id="sgst" class="big">₹ 0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <footer>Tip: अगर intra-state sale है तो CGST+SGST split करें; inter-state sale में IGST लागू होता है।</footer>
+    </div>
+  </div>
+
+  <script>
+    const amountInput = document.getElementById('amount');
+    const rateSelect = document.getElementById('rate');
+    const customRateInput = document.getElementById('customRate');
+    const calcBtn = document.getElementById('calc');
+    const clearBtn = document.getElementById('clear');
+    const copyBtn = document.getElementById('copy');
+    const resultDiv = document.getElementById('result');
+    const resAmount = document.getElementById('resAmount');
+    const resRate = document.getElementById('resRate');
+    const exclusiveResults = document.getElementById('exclusiveResults');
+    const inclusiveResults = document.getElementById('inclusiveResults');
+    const gstAmountEl = document.getElementById('gstAmount');
+    const totalAmountEl = document.getElementById('totalAmount');
+    const gstFromInclusiveEl = document.getElementById('gstFromInclusive');
+    const baseFromInclusiveEl = document.getElementById('baseFromInclusive');
+    const splitCheckbox = document.getElementById('split');
+    const splitBlock = document.getElementById('splitBlock');
+    const cgstEl = document.getElementById('cgst');
+    const sgstEl = document.getElementById('sgst');
+
+    rateSelect.addEventListener('change', () => {
+      if (rateSelect.value === 'custom') {
+        customRateInput.style.display = 'block';
+        customRateInput.focus();
+      } else {
+        customRateInput.style.display = 'none';
+      }
+    });
+
+    function formatINR(x){
+      const n = Number(x) || 0;
+      const parts = n.toFixed(2).split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return '₹ ' + parts.join('.');
+    }
+
+    function calculate(){
+      const ptype = document.querySelector('input[name="ptype"]:checked').value;
+      const amount = Number(amountInput.value);
+      if (isNaN(amount) || amount < 0){
+        alert('कृपया सही amount दर्ज करें।');
+        return;
+      }
+
+      let rate;
+      if (rateSelect.value === 'custom'){
+        rate = Number(customRateInput.value);
+        if (isNaN(rate) || rate < 0){
+          alert('कृपया सही custom GST rate दर्ज करें।');
+          return;
+        }
+      } else {
+        rate = Number(rateSelect.value);
+      }
+
+      resultDiv.style.display = 'block';
+      resAmount.textContent = formatINR(amount);
+      resRate.textContent = (rate || 0) + '%';
+
+      if (ptype === 'exclusive'){
+        exclusiveResults.style.display = 'block';
+        inclusiveResults.style.display = 'none';
+
+        const gstAmount = (amount * rate) / 100;
+        const total = amount + gstAmount;
+
+        gstAmountEl.textContent = formatINR(gstAmount);
+        totalAmountEl.textContent = formatINR(total);
+
+        if (splitCheckbox.checked){
+          splitBlock.style.display = 'block';
+          const half = gstAmount / 2;
+          cgstEl.textContent = formatINR(half);
+          sgstEl.textContent = formatINR(half);
+        } else {
+          splitBlock.style.display = 'none';
+        }
+      } else {
+        exclusiveResults.style.display = 'none';
+        inclusiveResults.style.display = 'block';
+
+        const base = amount / (1 + rate/100);
+        const gstComponent = amount - base;
+
+        baseFromInclusiveEl.textContent = formatINR(base);
+        gstFromInclusiveEl.textContent = formatINR(gstComponent);
+
+        if (splitCheckbox.checked){
+          splitBlock.style.display = 'block';
+          const half = gstComponent / 2;
+          cgstEl.textContent = formatINR(half);
+          sgstEl.textContent = formatINR(half);
+        } else {
+          splitBlock.style.display = 'none';
+        }
+      }
+    }
+
+    calcBtn.addEventListener('click', calculate);
+
+    clearBtn.addEventListener('click', () => {
+      amountInput.value = '';
+      rateSelect.value = '12';
+      customRateInput.value = '';
+      customRateInput.style.display = 'none';
+      document.querySelector('input[name="ptype"][value="exclusive"]').checked = true;
+      splitCheckbox.checked = false;
+      resultDiv.style.display = 'none';
+    });
+
+    copyBtn.addEventListener('click', () => {
+      if (resultDiv.style.display === 'none'){
+        alert('पहले calculate करें, फिर copy करें।');
+        return;
+      }
+      let text = '';
+      const amt = amountInput.value || '0';
+      const rate = (rateSelect.value === 'custom') ? (customRateInput.value || '0') : rateSelect.value;
+      const ptype = document.querySelector('input[name="ptype"]:checked').value;
+
+      text += `Amount: ₹ ${Number(amt).toFixed(2)}
+`;
+      text += `GST Rate: ${rate}%
+`;
+      text += `Type: ${ptype === 'exclusive' ? 'Exclusive' : 'Inclusive'}
+`;
+
+      if (ptype === 'exclusive'){
+        text += `GST Amount: ${gstAmountEl.textContent}
+`;
+        text += `Total: ${totalAmountEl.textContent}
+`;
+      } else {
+        text += `GST Component: ${gstFromInclusiveEl.textContent}
+`;
+        text += `Base Price: ${baseFromInclusiveEl.textContent}
+`;
+      }
+
+      if (splitCheckbox.checked){
+        text += `CGST: ${cgstEl.textContent}, SGST: ${sgstEl.textContent}
+`;
+      }
+
+      navigator.clipboard?.writeText(text).then(() => {
+        alert('Result copied to clipboard!');
+      }).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); alert('Result copied to clipboard!'); } catch(e){ alert('Copy failed — browser limitation.'); }
+        ta.remove();
+      });
+    });
+
+    [amountInput, customRateInput].forEach(el => {
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') calculate();
+      });
+    });
+  </script>
+</body>
+</html>
